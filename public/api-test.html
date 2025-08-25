@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>API Auth Test</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+        .card {
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            padding: 16px;
+            margin-bottom: 16px;
+            background-color: #f9f9f9;
+        }
+        button {
+            padding: 8px 16px;
+            background-color: #4CAF50;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            margin-right: 10px;
+            margin-bottom: 10px;
+        }
+        pre {
+            background-color: #f5f5f5;
+            padding: 10px;
+            border-radius: 4px;
+            overflow-x: auto;
+        }
+    </style>
+</head>
+<body>
+    <h1>Laravel Sanctum API Authentication Test</h1>
+    
+    <div class="card">
+        <h2>Login</h2>
+        <div>
+            <label for="email">Email:</label>
+            <input type="email" id="email" value="test@example.com">
+        </div>
+        <div>
+            <label for="password">Password:</label>
+            <input type="password" id="password" value="password">
+        </div>
+        <button id="loginBtn">Login</button>
+        <div id="loginResult"></div>
+    </div>
+    
+    <div class="card">
+        <h2>API Requests</h2>
+        <button id="getUserBtn">Get User (/api/user)</button>
+        <button id="testAuthBtn">Test Auth (/api/test-auth)</button>
+        <button id="createProductBtn">Create Product (POST)</button>
+        <div id="apiResult"></div>
+    </div>
+    
+    <div class="card">
+        <h2>Product Data for POST Test</h2>
+        <textarea id="productData" rows="8" style="width: 100%">{
+  "name": "Test Product",
+  "price": 29.99,
+  "description": "This is a test product",
+  "sku": "TEST-001",
+  "stock": 10
+}</textarea>
+    </div>
+    
+    <div class="card">
+        <h2>Stored Token</h2>
+        <div id="tokenInfo"></div>
+        <button id="clearTokenBtn">Clear Token</button>
+    </div>
+    
+    <script>
+        // DOM elements
+        const loginBtn = document.getElementById('loginBtn');
+        const getUserBtn = document.getElementById('getUserBtn');
+        const testAuthBtn = document.getElementById('testAuthBtn');
+        const createProductBtn = document.getElementById('createProductBtn');
+        const clearTokenBtn = document.getElementById('clearTokenBtn');
+        const loginResult = document.getElementById('loginResult');
+        const apiResult = document.getElementById('apiResult');
+        const tokenInfo = document.getElementById('tokenInfo');
+        const emailInput = document.getElementById('email');
+        const passwordInput = document.getElementById('password');
+        const productDataTextarea = document.getElementById('productData');
+        
+        // Base URL
+        const API_URL = 'http://localhost:8000/api';
+        
+        // Update token info display
+        function updateTokenInfo() {
+            const token = localStorage.getItem('token');
+            if (token) {
+                tokenInfo.innerHTML = `<pre>${token.substring(0, 20)}...${token.substring(token.length - 10)}</pre>`;
+            } else {
+                tokenInfo.innerHTML = '<em>No token stored</em>';
+            }
+        }
+        
+        // Login
+        loginBtn.addEventListener('click', async () => {
+            try {
+                const response = await fetch(`${API_URL}/login`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Accept': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        email: emailInput.value,
+                        password: passwordInput.value
+                    })
+                });
+                
+                const data = await response.json();
+                
+                if (response.ok) {
+                    localStorage.setItem('token', data.token);
+                    loginResult.innerHTML = `<pre>${JSON.stringify(data, null, 2)}</pre>`;
+                    updateTokenInfo();
+                } else {
+                    loginResult.innerHTML = `<pre>Error: ${JSON.stringify(data, null, 2)}</pre>`;
+                }
+            } catch (error) {
+                loginResult.innerHTML = `<pre>Error: ${error.message}</pre>`;
+            }
+        });
+        
+        // Get User
+        getUserBtn.addEventListener('click', async () => {
+            try {
+                const token = localStorage.getItem('token');
+                if (!token) {
+                    apiResult.innerHTML = '<pre>Error: No token stored. Please login first.</pre>';
+                    return;
+                }
+                
+                const response = await fetch(`${API_URL}/user`, {
+                    method: 'GET',
+                    headers: {
+                        'Accept': 'application/json',
+                        'Authorization': `Bearer ${token}`
+                    }
+                });
+                
+                const data = await response.json();
+                apiResult.innerHTML = `<pre>${JSON.stringify(data, null, 2)}</pre>`;
+            } catch (error) {
+                apiResult.innerHTML = `<pre>Error: ${error.message}</pre>`;
+            }
+        });
+        
+        // Test Auth
+        testAuthBtn.addEventListener('click', async () => {
+            try {
+                const token = localStorage.getItem('token');
+                if (!token) {
+                    apiResult.innerHTML = '<pre>Error: No token stored. Please login first.</pre>';
+                    return;
+                }
+                
+                const response = await fetch(`${API_URL}/test-auth`, {
+                    method: 'GET',
+                    headers: {
+                        'Accept': 'application/json',
+                        'Authorization': `Bearer ${token}`
+                    }
+                });
+                
+                const data = await response.json();
+                apiResult.innerHTML = `<pre>${JSON.stringify(data, null, 2)}</pre>`;
+            } catch (error) {
+                apiResult.innerHTML = `<pre>Error: ${error.message}</pre>`;
+            }
+        });
+        
+        // Create Product (POST test)
+        createProductBtn.addEventListener('click', async () => {
+            try {
+                const token = localStorage.getItem('token');
+                if (!token) {
+                    apiResult.innerHTML = '<pre>Error: No token stored. Please login first.</pre>';
+                    return;
+                }
+                
+                let productData;
+                try {
+                    productData = JSON.parse(productDataTextarea.value);
+                } catch (e) {
+                    apiResult.innerHTML = '<pre>Error: Invalid JSON in product data</pre>';
+                    return;
+                }
+                
+                // Log headers for debugging
+                const headers = {
+                    'Content-Type': 'application/json',
+                    'Accept': 'application/json',
+                    'Authorization': `Bearer ${token}`
+                };
+                console.log('Request headers:', headers);
+                
+                const response = await fetch(`${API_URL}/products`, {
+                    method: 'POST',
+                    headers: headers,
+                    body: JSON.stringify(productData)
+                });
+                
+                // Log response details
+                console.log('Response status:', response.status);
+                console.log('Response headers:', response.headers);
+                
+                const data = await response.json();
+                apiResult.innerHTML = `<pre>Status: ${response.status}\n\n${JSON.stringify(data, null, 2)}</pre>`;
+            } catch (error) {
+                apiResult.innerHTML = `<pre>Error: ${error.message}</pre>`;
+            }
+        });
+        
+        // Clear token
+        clearTokenBtn.addEventListener('click', () => {
+            localStorage.removeItem('token');
+            updateTokenInfo();
+            apiResult.innerHTML = '';
+            loginResult.innerHTML = '';
+        });
+        
+        // Initialize
+        updateTokenInfo();
+    </script>
+</body>
+</html>
